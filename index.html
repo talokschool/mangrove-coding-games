@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mangrove Coding Games - เกมพิทักษ์ป่าชายเลนยะหริ่ง</title>
+    
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- โหลด React และ ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <!-- โหลด Babel สำหรับแปลง JSX เป็น JS ในเบราว์เซอร์ -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        /* CSS เพิ่มเติมที่ Tailwind ไม่มี หรือสำหรับ Animation สวยๆ */
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(-5%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+            50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
+        }
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pop-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        /* แอนิเมชันสำหรับน้ำทะเล */
+        @keyframes wave-pulse {
+            0%, 100% { background-color: rgba(6, 182, 212, 0.4); box-shadow: inset 0 -6px 10px rgba(8, 145, 178, 0.5); }
+            50% { background-color: rgba(34, 211, 238, 0.5); box-shadow: inset 0 -4px 15px rgba(8, 145, 178, 0.7); }
+        }
+        @keyframes float-around {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(10px, -15px) rotate(5deg); }
+            66% { transform: translate(-10px, 15px) rotate(-5deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+        
+        .animate-bounce-slow { animation: bounce-slow 3s infinite; }
+        .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
+        .animate-pop-in { animation: pop-in 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .water-hole { animation: wave-pulse 4s infinite ease-in-out; }
+        .floating-element { animation: float-around 8s infinite ease-in-out; }
+        
+        /* พื้นหลังลวดลายธรรมชาติ */
+        .bg-pattern {
+            background-color: #ecfeff;
+            background-image: radial-gradient(at 40% 20%, #ccfbf1 0px, transparent 50%),
+                              radial-gradient(at 80% 0%, #d1fae5 0px, transparent 50%),
+                              radial-gradient(at 0% 50%, #e0f2fe 0px, transparent 50%),
+                              radial-gradient(at 80% 50%, #cffafe 0px, transparent 50%),
+                              radial-gradient(at 0% 100%, #ecfdf5 0px, transparent 50%),
+                              radial-gradient(at 80% 100%, #ccfbf1 0px, transparent 50%),
+                              radial-gradient(at 0% 0%, #d1fae5 0px, transparent 50%);
+        }
+
+        /* ซ่อน Scrollbar ให้ออกมาดูเป็นแอปพลิเคชัน */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 20px; }
+        body { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-pattern min-h-screen flex items-center justify-center font-sans overflow-hidden">
+    
+    <!-- ตกแต่งฉากหลัง (Background Graphics) -->
+    <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div class="absolute top-[10%] left-[5%] text-emerald-500/20 text-6xl floating-element" style="animation-duration: 10s;">🌿</div>
+        <div class="absolute top-[30%] right-[5%] text-teal-500/20 text-7xl floating-element" style="animation-delay: -2s; animation-duration: 12s;">🍃</div>
+        <div class="absolute bottom-[20%] left-[10%] text-cyan-500/30 text-5xl floating-element" style="animation-delay: -4s; animation-duration: 9s;">🌊</div>
+        <div class="absolute bottom-[10%] right-[15%] text-amber-500/20 text-6xl floating-element transform rotate-12" style="animation-delay: -1s; animation-duration: 11s;">🦀</div>
+        <div class="absolute top-[50%] left-[80%] text-blue-500/20 text-4xl floating-element" style="animation-delay: -5s; animation-duration: 8s;">🐟</div>
+    </div>
+
+    <!-- จุดที่ React จะไปแสดงผล -->
+    <div id="root" class="w-full max-w-2xl h-[100dvh] md:h-[95vh] md:max-h-[900px] p-0 md:p-4 z-10 relative shadow-2xl md:shadow-none mx-auto flex flex-col"></div>
+
+    <!-- สคริปต์หลักของแอปพลิเคชัน (เขียนแบบ React + JSX) -->
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        // --- ไอคอนแบบ SVG ---
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const icons = {
+                Play: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>`,
+                RotateCcw: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>`,
+                Trophy: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`,
+                ArrowUp: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>`,
+                ArrowDown: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="m19 12-7 7-7-7"></path><path d="M12 5v14"></path></svg>`,
+                ArrowLeft: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>`,
+                ArrowRight: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>`,
+                Trash2: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`,
+                Droplets: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7 2.9 7 2.9s-2.29 6.16-2.29 6.16C3.57 9.99 3 11.09 3 12.25c0 2.22 1.8 4.05 4 4.05z"></path><path d="M21 15.3c0-3.32-3.16-7.46-5-9.69-1.84 2.23-5 6.37-5 9.69 0 2.58 2.24 4.7 5 4.7s5-2.12 5-4.7z"></path></svg>`,
+                Leaf: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>`,
+                AlertTriangle: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`,
+                ShieldCheck: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>`,
+                Forward: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><polyline points="15 17 20 12 15 7"></polyline><path d="M4 18v-2a4 4 0 0 1 4-4h12"></path></svg>`,
+                Volume2: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`,
+                VolumeX: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`,
+                Star: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`,
+                Info: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`
+            };
+            return <span dangerouslySetInnerHTML={{ __html: icons[name] || "" }} className="inline-flex items-center justify-center" />;
+        };
+
+        // --- ระบบสังเคราะห์เสียง (Web Audio API) ---
+        const SoundEngine = {
+          ctx: null,
+          muted: false,
+          ambientPlaying: false,
+          noiseSource: null,
+          filter: null,
+          ambientGain: null,
+          waveInterval: null,
+          init() {
+            if (!this.ctx) {
+              const AudioContext = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AudioContext();
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+          },
+          toggleMute() {
+            this.muted = !this.muted;
+            if (this.ambientGain && this.ctx) {
+                this.ambientGain.gain.linearRampToValueAtTime(this.muted ? 0 : 0.04, this.ctx.currentTime + 0.2);
+            }
+            return this.muted;
+          },
+          play(freq, type, duration, vol = 0.1, slideFreq = null) {
+            if (this.muted) return;
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            
+            if (slideFreq) {
+              osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+            }
+            
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+            
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+          },
+          click() { this.play(600, 'sine', 0.1, 0.1); },
+          move() { this.play(400, 'triangle', 0.15, 0.05); },
+          error() { this.play(150, 'sawtooth', 0.3, 0.1, 100); },
+          collect() { this.play(800, 'sine', 0.15, 0.1, 2000); },
+          badCollect() { this.play(200, 'square', 0.2, 0.1, 100); },
+          appear() { this.play(300, 'sine', 0.1, 0.05, 600); },
+          disappear() { this.play(500, 'sine', 0.1, 0.02, 200); },
+          alert() {
+            if (this.muted) return;
+            this.init();
+            [400, 600, 400].forEach((f, i) => {
+              setTimeout(() => this.play(f, 'square', 0.15, 0.05), i * 200);
+            });
+          },
+          win() {
+            if (this.muted) return;
+            this.init();
+            [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+              setTimeout(() => this.play(f, 'sine', 0.2, 0.1), i * 120);
+            });
+          },
+          startAmbient() {
+            if (this.ambientPlaying) return;
+            this.ambientPlaying = true;
+            this.init();
+
+            const bufferSize = this.ctx.sampleRate * 2; 
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const output = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                output[i] = Math.random() * 2 - 1;
+            }
+
+            this.noiseSource = this.ctx.createBufferSource();
+            this.noiseSource.buffer = buffer;
+            this.noiseSource.loop = true;
+
+            this.filter = this.ctx.createBiquadFilter();
+            this.filter.type = 'lowpass';
+            this.filter.frequency.value = 300;
+
+            this.ambientGain = this.ctx.createGain();
+            this.ambientGain.gain.value = this.muted ? 0 : 0.04;
+
+            this.noiseSource.connect(this.filter);
+            this.filter.connect(this.ambientGain);
+            this.ambientGain.connect(this.ctx.destination);
+
+            this.noiseSource.start();
+
+            this.waveInterval = setInterval(() => {
+                if (this.muted || !this.ctx) return;
+                const time = this.ctx.currentTime;
+                this.filter.frequency.linearRampToValueAtTime(600, time + 2);
+                this.ambientGain.gain.linearRampToValueAtTime(0.06, time + 2);
+                this.filter.frequency.linearRampToValueAtTime(300, time + 4);
+                this.ambientGain.gain.linearRampToValueAtTime(0.02, time + 4);
+            }, 4000);
+          }
+        };
+
+        // --- แอปพลิเคชันหลัก ---
+        function App() {
+          const [screen, setScreen] = useState('menu'); 
+          const [stage, setStage] = useState(1); 
+          const [globalScore, setGlobalScore] = useState(0);
+          const [isMuted, setIsMuted] = useState(false);
+
+          const handleToggleSound = () => {
+            setIsMuted(SoundEngine.toggleMute());
+            SoundEngine.click();
+          };
+
+          const startLevel = (level) => {
+            SoundEngine.init(); 
+            SoundEngine.click();
+            SoundEngine.startAmbient();
+            setStage(1);
+            setScreen(level);
+          };
+
+          return (
+            <div className="w-full bg-white md:rounded-3xl shadow-none md:shadow-2xl overflow-hidden border-0 md:border-4 border-teal-500 relative flex flex-col h-full ring-1 ring-black/5">
+              
+              {/* Header */}
+              <div className="bg-gradient-to-r from-teal-600 to-emerald-600 text-white p-2 sm:p-3 md:p-4 text-center relative shadow-md shrink-0 flex items-center justify-between z-20">
+                <div className="flex-1 text-left">
+                   {screen !== 'menu' && (
+                     <button onClick={() => {SoundEngine.click(); setScreen('menu');}} className="p-1.5 md:p-2 bg-teal-800/50 hover:bg-teal-800 rounded-full transition-colors active:scale-90 flex items-center justify-center">
+                       <Icon name="RotateCcw" size={16} className="md:w-5 md:h-5" />
+                     </button>
+                   )}
+                </div>
+                <h1 className="text-[clamp(14px,4vw,22px)] font-black tracking-wide flex items-center justify-center flex-[4] drop-shadow-md whitespace-nowrap overflow-hidden text-ellipsis">
+                  🌱 Mangrove Coding Games
+                </h1>
+                <div className="flex-1 flex justify-end">
+                  <button onClick={handleToggleSound} className="p-1.5 md:p-2 bg-emerald-800/50 hover:bg-emerald-800 rounded-full transition-colors active:scale-90 flex items-center justify-center">
+                    {isMuted ? <Icon name="VolumeX" size={16} className="md:w-5 md:h-5"/> : <Icon name="Volume2" size={16} className="md:w-5 md:h-5"/>}
+                  </button>
+                </div>
+              </div>
+
+              {/* Global Score Display */}
+              {screen !== 'menu' && screen !== 'complete' && (
+                <div className="bg-teal-800 text-teal-50 text-[10px] sm:text-xs md:text-sm py-1.5 sm:py-2 px-3 sm:px-4 flex justify-between items-center font-bold shadow-inner shrink-0 z-10">
+                  <span className="flex items-center"><Icon name="Star" size={12} className="mr-1 text-yellow-400"/> ระดับ {screen === 'level1' ? 1 : screen === 'level2' ? 2 : 3} | ด่าน {stage}/3</span>
+                  <span className="bg-teal-900 px-2 sm:px-3 py-0.5 rounded-full border border-teal-700 shadow-sm">คะแนน: {globalScore}</span>
+                </div>
+              )}
+
+              {/* Scrollable Content Area: จัดการแก้ปัญหา Overlap โดยใช้ overflow-y-auto ให้มีแถบเลื่อนถ้าหน้าจอสั้นไป */}
+              <div className="p-2 sm:p-4 md:p-6 overflow-y-auto grow bg-slate-50 relative flex flex-col w-full min-h-0">
+                {screen === 'menu' && <MainMenu startLevel={startLevel} setGlobalScore={setGlobalScore} />}
+                {screen === 'level1' && <Level1 stage={stage} setStage={setStage} setScreen={setScreen} setGlobalScore={setGlobalScore} />}
+                {screen === 'level2' && <Level2 stage={stage} setStage={setStage} setScreen={setScreen} setGlobalScore={setGlobalScore} />}
+                {screen === 'level3' && <Level3 stage={stage} setStage={setStage} setScreen={setScreen} setGlobalScore={setGlobalScore} />}
+                {screen === 'complete' && <GameComplete setScreen={setScreen} globalScore={globalScore} />}
+              </div>
+              
+              {/* Footer */}
+              {(screen === 'menu' || screen === 'complete') && (
+                <div className="bg-slate-100 p-2 sm:p-3 text-center border-t border-slate-200 shrink-0 flex flex-col items-center justify-center z-10">
+                  <div className="text-[10px] sm:text-xs font-bold text-teal-800 mb-0.5">ผู้พัฒนา: นางสาวซานีซะห์ เฮง</div>
+                  <div className="text-[9px] sm:text-[10px] text-slate-500 font-medium">โรงเรียนบ้านตะโละ | สพป.ปัตตานี เขต1</div>
+                </div>
+              )}
+
+            </div>
+          );
+        }
+
+        // --- Screens ---
+
+        function MainMenu({ startLevel, setGlobalScore }) {
+          return (
+            <div className="text-center flex flex-col items-center justify-center min-h-full animate-fade-in py-2 w-full gap-4 md:gap-6">
+              <div className="relative mb-2 shrink-0">
+                <div className="text-[4rem] sm:text-6xl md:text-7xl mb-1 animate-bounce-slow drop-shadow-lg">⛵</div>
+                <div className="absolute -bottom-1 -right-3 text-2xl sm:text-3xl animate-pulse">🦀</div>
+                <div className="absolute -top-2 -left-3 text-3xl sm:text-4xl">🌳</div>
+              </div>
+              
+              <div className="w-full px-2 shrink-0">
+                <h2 className="text-[clamp(18px,5vw,32px)] font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-700 to-emerald-600 drop-shadow-sm pb-1 whitespace-nowrap">
+                  Mangrove Coding Games
+                </h2>
+                <h3 className="text-xs sm:text-sm md:text-base font-bold text-teal-800 mt-0.5">เกมพิทักษ์ป่าชายเลนยะหริ่ง</h3>
+                <p className="text-slate-500 text-[10px] sm:text-xs md:text-sm font-medium mt-1.5 max-w-[280px] mx-auto leading-relaxed">
+                  เรียนรู้วิทยาการคำนวณผ่านเกม 3 ระดับ <br/>(ด่านจะสุ่มใหม่ทุกครั้งที่คุณเล่น)
+                </p>
+              </div>
+              
+              <div className="text-left bg-white border border-teal-100 p-3 sm:p-4 rounded-xl sm:rounded-2xl shadow-sm w-full max-w-[320px] mx-auto relative overflow-hidden shrink-0 mt-2">
+                <div className="absolute top-0 right-0 w-16 h-16 sm:w-20 sm:h-20 bg-teal-50 rounded-bl-full -z-10 opacity-50"></div>
+                <p className="font-bold text-teal-800 flex items-center border-b border-teal-50 pb-1.5 mb-2 text-xs sm:text-sm">
+                  <Icon name="ShieldCheck" className="mr-1.5 text-teal-500" size={16}/> ภารกิจของคุณ:
+                </p>
+                <ul className="text-[10px] sm:text-[11px] md:text-xs space-y-2 sm:space-y-3 text-slate-600 font-medium px-1">
+                  <li className="flex items-center">
+                    <div className="bg-teal-100 p-1.5 rounded-lg mr-2 text-teal-700 shadow-sm shrink-0"><Icon name="ArrowRight" size={14}/></div> 
+                    <span><strong className="text-teal-700">L1: นักสำรวจ</strong> (วางแผน Algorithm)</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-cyan-100 p-1.5 rounded-lg mr-2 text-cyan-700 shadow-sm shrink-0"><Icon name="Trash2" size={14}/></div> 
+                    <span><strong className="text-cyan-700">L2: ฮีโร่พิทักษ์ป่า</strong> (ฝึก If/Else)</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-blue-100 p-1.5 rounded-lg mr-2 text-blue-700 shadow-sm shrink-0"><Icon name="Leaf" size={14}/></div> 
+                    <span><strong className="text-blue-700">L3: จำลองระบบ</strong> (วิเคราะห์ Pattern)</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="w-full max-w-[320px] mx-auto shrink-0 mt-auto pt-4 pb-2">
+                <button 
+                  onClick={() => {
+                    setGlobalScore(0);
+                    startLevel('level1');
+                  }}
+                  className="w-full bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white font-black py-3 sm:py-4 px-6 rounded-xl sm:rounded-2xl flex items-center justify-center transition-all shadow-[0_4px_10px_0_rgba(20,184,166,0.3)] active:scale-95 text-sm sm:text-base"
+                >
+                  <Icon name="Play" className="mr-1.5" size={20} /> เริ่มเล่นเกมเลย!
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // --- Level 1 ---
+        function Level1({ stage, setStage, setScreen, setGlobalScore }) {
+          const [gridConfig, setGridConfig] = useState({ w: 4, h: 4, start: {x:0, y:0}, goal: {x:3, y:3}, obs: [] });
+          const [playerPos, setPlayerPos] = useState({x:0, y:0});
+          const [commands, setCommands] = useState([]);
+          const [isPlaying, setIsPlaying] = useState(false);
+          const [message, setMessage] = useState("กำลังสร้างแผนที่...");
+          const [status, setStatus] = useState('idle'); 
+
+          const isSolvable = (w, h, start, goal, obs) => {
+            let q = [start];
+            let visited = new Set([`${start.x},${start.y}`]);
+            const dirs = [[0,1], [1,0], [0,-1], [-1,0]];
+            
+            while(q.length > 0) {
+              let curr = q.shift();
+              if(curr.x === goal.x && curr.y === goal.y) return true;
+              for(let d of dirs) {
+                let nx = curr.x + d[0], ny = curr.y + d[1];
+                if(nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                  let key = `${nx},${ny}`;
+                  if(!visited.has(key) && !obs.some(o => o.x===nx && o.y===ny)) {
+                    visited.add(key);
+                    q.push({x:nx, y:ny});
+                  }
+                }
+              }
+            }
+            return false;
+          };
+
+          const generateMap = useCallback(() => {
+            let w = 4, h = 4, obsCount = 2;
+            if (stage === 2) { w = 5; h = 5; obsCount = 5; }
+            if (stage === 3) { w = 6; h = 5; obsCount = 8; }
+
+            let valid = false;
+            let start, goal, obs;
+
+            while (!valid) {
+              start = { x: 0, y: Math.floor(Math.random() * h) };
+              goal = { x: w - 1, y: Math.floor(Math.random() * h) };
+
+              obs = [];
+              let blockX = Math.floor(w / 2); 
+              let blockY = Math.random() > 0.5 ? start.y : goal.y;
+              obs.push({ x: blockX, y: blockY });
+
+              for (let i = 1; i < obsCount; i++) {
+                let ox = Math.floor(Math.random() * w);
+                let oy = Math.floor(Math.random() * h);
+                if ((ox !== start.x || oy !== start.y) && (ox !== goal.x || oy !== goal.y)) {
+                  if (!obs.some(o => o.x === ox && o.y === oy)) {
+                    obs.push({ x: ox, y: oy });
+                  }
+                }
+              }
+              valid = isSolvable(w, h, start, goal, obs);
+            }
+
+            setGridConfig({ w, h, start, goal, obs });
+            setPlayerPos(start);
+            setCommands([]);
+            setStatus('idle');
+            setIsPlaying(false);
+            setMessage(
+              stage === 1 ? "พาลูกเรือเลี้ยวหลบรากไม้ไปที่ธง!" :
+              stage === 2 ? "แผนที่ใหญ่ขึ้น วางแผนดีๆ!" :
+              "ด่านซับซ้อนสุด! วางแผนให้ดี"
+            );
+          }, [stage]);
+
+          useEffect(() => { generateMap(); }, [generateMap]);
+
+          const addCommand = (cmd) => {
+            if (isPlaying || status !== 'idle' || commands.length >= 15) return;
+            SoundEngine.click();
+            setCommands([...commands, cmd]);
+          };
+
+          const undoCommand = () => {
+            if (isPlaying || status !== 'idle' || commands.length === 0) return;
+            SoundEngine.click();
+            setCommands(commands.slice(0, -1));
+          };
+
+          const executeCommands = async () => {
+            if (commands.length === 0) return;
+            SoundEngine.click();
+            setIsPlaying(true);
+            setStatus('playing');
+            let currentPos = { ...gridConfig.start };
+            setPlayerPos(currentPos);
+            setMessage("เรือกำลังออกเดินทาง...");
+
+            for (let i = 0; i < commands.length; i++) {
+              await sleep(400);
+              SoundEngine.move();
+              const cmd = commands[i];
+              let nextPos = { ...currentPos };
+
+              if (cmd === 'UP') nextPos.y -= 1;
+              if (cmd === 'DOWN') nextPos.y += 1;
+              if (cmd === 'LEFT') nextPos.x -= 1;
+              if (cmd === 'RIGHT') nextPos.x += 1;
+
+              if (nextPos.x < 0 || nextPos.x >= gridConfig.w || nextPos.y < 0 || nextPos.y >= gridConfig.h) {
+                SoundEngine.error();
+                setMessage("💥 ชนขอบแผนที่! Algorithm ผิดพลาด");
+                setStatus('lose');
+                return;
+              }
+              if (gridConfig.obs.some(ob => ob.x === nextPos.x && ob.y === nextPos.y)) {
+                SoundEngine.error();
+                setMessage("🪵 ชนรากไม้โกงกาง! ต้อง Debug โค้ดใหม่");
+                setPlayerPos(nextPos);
+                setStatus('lose');
+                return;
+              }
+
+              currentPos = nextPos;
+              setPlayerPos(currentPos);
+
+              if (currentPos.x === gridConfig.goal.x && currentPos.y === gridConfig.goal.y) {
+                await sleep(300);
+                SoundEngine.win();
+                setMessage("🎉 สำเร็จ! อัลกอริทึมทำงานถูกต้อง");
+                setStatus('win');
+                setGlobalScore(prev => prev + 50);
+                return;
+              }
+            }
+            SoundEngine.error();
+            setMessage("หยุดนิ่ง... ไปไม่ถึงเป้าหมาย! ลองจัดลำดับใหม่");
+            setStatus('lose');
+          };
+
+          const handleNext = () => {
+            SoundEngine.click();
+            if (stage < 3) setStage(s => s + 1);
+            else { setStage(1); setScreen('level2'); }
+          };
+
+          return (
+            <div className="animate-fade-in flex flex-col min-h-full w-full py-2">
+              <div className="text-center shrink-0 px-2 mb-2 sm:mb-4">
+                <h2 className="text-base sm:text-lg md:text-xl font-black text-teal-800 flex items-center justify-center">
+                   <Icon name="Info" size={18} className="mr-1 text-teal-500"/> นักสำรวจยะหริ่ง
+                </h2>
+                <div className={`text-[10px] sm:text-xs md:text-sm font-bold mt-1 py-1 px-3 rounded-full inline-block shadow-sm ${status==='lose'?'bg-red-100 text-red-600':status==='win'?'bg-green-100 text-green-700':'bg-teal-100 text-teal-700'}`}>
+                  {message}
+                </div>
+              </div>
+
+              {/* Grid Area: ล็อกให้เป็น Aspect Square เด็ดขาด ป้องกันการถูกบีบ */}
+              <div className="w-full flex justify-center shrink-0 mb-3 sm:mb-6">
+                <div 
+                  className="bg-sky-100/90 p-2 sm:p-3 rounded-xl sm:rounded-2xl border-2 sm:border-4 border-sky-300 grid gap-1 sm:gap-1.5 shadow-inner w-full max-w-[280px] sm:max-w-[360px] md:max-w-[420px] aspect-square"
+                  style={{ gridTemplateColumns: `repeat(${gridConfig.w}, minmax(0, 1fr))` }}
+                >
+                  {Array.from({ length: gridConfig.h * gridConfig.w }).map((_, idx) => {
+                    const x = idx % gridConfig.w;
+                    const y = Math.floor(idx / gridConfig.w);
+                    const isPlayer = playerPos.x === x && playerPos.y === y;
+                    const isGoal = gridConfig.goal.x === x && gridConfig.goal.y === y;
+                    const isObs = gridConfig.obs.some(o => o.x === x && o.y === y);
+                    return (
+                      <div key={idx} className="bg-white/95 rounded-md sm:rounded-lg flex items-center justify-center shadow-sm relative overflow-hidden border border-sky-200">
+                        {isGoal && <span className="absolute inset-0 flex items-center justify-center opacity-40 text-2xl sm:text-3xl md:text-4xl">🏁</span>}
+                        {isObs && <span className="absolute inset-0 flex items-center justify-center text-xl sm:text-2xl md:text-3xl">🪵</span>}
+                        {isPlayer && <span className={`absolute inset-0 flex items-center justify-center z-10 drop-shadow-md transition-transform duration-300 text-xl sm:text-2xl md:text-4xl ${isPlaying ? 'scale-110' : ''}`}>⛵</span>}
+                        {!isPlayer && isGoal && !isObs && <span className="absolute inset-0 flex items-center justify-center z-10 text-xl sm:text-2xl md:text-4xl animate-pulse">🚩</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Control Area: บังคับ shrink-0 เสมอ และจัดให้อยู่ด้านล่างถ้ามีพื้นที่เหลือ */}
+              <div className="bg-white rounded-2xl md:rounded-3xl p-3 sm:p-4 shadow-[0_4px_25px_rgba(0,0,0,0.08)] border border-slate-100 shrink-0 mt-auto w-full max-w-[420px] mx-auto flex flex-col z-20">
+                
+                {/* Queue */}
+                <div className="h-10 sm:h-12 shrink-0 bg-slate-50 border border-slate-200 rounded-lg sm:rounded-xl flex items-center px-1.5 sm:px-2 space-x-1 overflow-x-auto mb-3 shadow-inner">
+                  {commands.length === 0 && <span className="text-slate-400 text-[9px] sm:text-[11px] font-medium mx-auto whitespace-nowrap">ลำดับคำสั่ง (สูงสุด 15)</span>}
+                  {commands.map((cmd, idx) => (
+                    <div key={idx} className="bg-teal-50 shadow-sm p-1 sm:p-1.5 rounded-md text-teal-600 shrink-0 border border-teal-100 animate-pop-in">
+                      {cmd === 'UP' && <Icon name="ArrowUp" size={16} className="w-4 h-4 sm:w-5 sm:h-5"/>}
+                      {cmd === 'DOWN' && <Icon name="ArrowDown" size={16} className="w-4 h-4 sm:w-5 sm:h-5"/>}
+                      {cmd === 'LEFT' && <Icon name="ArrowLeft" size={16} className="w-4 h-4 sm:w-5 sm:h-5"/>}
+                      {cmd === 'RIGHT' && <Icon name="ArrowRight" size={16} className="w-4 h-4 sm:w-5 sm:h-5"/>}
+                    </div>
+                  ))}
+                </div>
+
+                {/* D-Pad & Actions */}
+                {status === 'idle' ? (
+                  <div className="flex gap-2 sm:gap-4 items-center justify-between shrink-0">
+                     <div className="grid grid-cols-3 gap-1 sm:gap-1.5 shrink-0 flex-[1.2] max-w-[120px] sm:max-w-[150px]">
+                      <div />
+                      <button onClick={() => addCommand('UP')} className="bg-gradient-to-b from-teal-400 to-teal-500 text-white aspect-square rounded-lg sm:rounded-xl flex items-center justify-center active:from-teal-500 active:to-teal-600 shadow-[0_3px_0_rgb(15,118,110)] sm:shadow-[0_4px_0_rgb(15,118,110)] active:shadow-none active:translate-y-[3px] transition-all"><Icon name="ArrowUp" size={18} className="sm:w-6 sm:h-6"/></button>
+                      <div />
+                      
+                      <button onClick={() => addCommand('LEFT')} className="bg-gradient-to-b from-teal-400 to-teal-500 text-white aspect-square rounded-lg sm:rounded-xl flex items-center justify-center active:from-teal-500 active:to-teal-600 shadow-[0_3px_0_rgb(15,118,110)] sm:shadow-[0_4px_0_rgb(15,118,110)] active:shadow-none active:translate-y-[3px] transition-all"><Icon name="ArrowLeft" size={18} className="sm:w-6 sm:h-6"/></button>
+                      <div className="flex items-center justify-center"><div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-slate-200"></div></div>
+                      <button onClick={() => addCommand('RIGHT')} className="bg-gradient-to-b from-teal-400 to-teal-500 text-white aspect-square rounded-lg sm:rounded-xl flex items-center justify-center active:from-teal-500 active:to-teal-600 shadow-[0_3px_0_rgb(15,118,110)] sm:shadow-[0_4px_0_rgb(15,118,110)] active:shadow-none active:translate-y-[3px] transition-all"><Icon name="ArrowRight" size={18} className="sm:w-6 sm:h-6"/></button>
+                      
+                      <div />
+                      <button onClick={() => addCommand('DOWN')} className="bg-gradient-to-b from-teal-400 to-teal-500 text-white aspect-square rounded-lg sm:rounded-xl flex items-center justify-center active:from-teal-500 active:to-teal-600 shadow-[0_3px_0_rgb(15,118,110)] sm:shadow-[0_4px_0_rgb(15,118,110)] active:shadow-none active:translate-y-[3px] transition-all"><Icon name="ArrowDown" size={18} className="sm:w-6 sm:h-6"/></button>
+                      <div />
+                    </div>
+                    
+                    <div className="flex flex-col gap-1.5 sm:gap-2 flex-1 pl-1 shrink-0">
+                      <button onClick={undoCommand} disabled={commands.length===0} className="w-full bg-slate-200 text-slate-700 font-bold py-2 sm:py-2.5 rounded-lg sm:rounded-xl flex justify-center items-center active:bg-slate-300 text-[10px] sm:text-xs disabled:opacity-50 whitespace-nowrap">
+                        ลบคำสั่ง <Icon name="RotateCcw" size={12} className="ml-1 sm:w-3.5 sm:h-3.5"/>
+                      </button>
+                      <button onClick={executeCommands} disabled={commands.length===0} className="w-full bg-amber-500 text-white font-bold py-2 sm:py-2.5 rounded-lg sm:rounded-xl flex justify-center items-center active:bg-amber-600 shadow-sm sm:shadow-md text-[10px] sm:text-xs disabled:opacity-50 whitespace-nowrap">
+                        รันโปรแกรม <Icon name="Play" size={12} className="ml-1 sm:w-3.5 sm:h-3.5"/>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2 w-full shrink-0">
+                    {status === 'win' ? (
+                      <button onClick={handleNext} className="w-full bg-green-500 text-white font-black py-2.5 sm:py-4 rounded-xl flex justify-center items-center shadow-[0_3px_10px_0_rgba(34,197,94,0.3)] animate-pulse text-xs sm:text-sm md:text-base">
+                        {stage < 3 ? 'ตะลุยด่านต่อไป' : 'ไประดับที่ 2'} <Icon name="Forward" size={16} className="ml-1.5"/>
+                      </button>
+                    ) : (
+                      <button onClick={() => { SoundEngine.click(); generateMap(); }} className="w-full bg-slate-600 text-white font-bold py-2.5 sm:py-3 rounded-xl flex justify-center items-center shadow-sm active:scale-95 transition-transform text-[11px] sm:text-sm">
+                        <Icon name="RotateCcw" size={14} className="mr-1.5"/> ลองเขียนโค้ดใหม่
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        // --- Level 2 ---
+        function Level2({ stage, setStage, setScreen, setGlobalScore }) {
+          const [score, setScore] = useState(0);
+          const [timeLeft, setTimeLeft] = useState(10); 
+          const [holes, setHoles] = useState(Array(9).fill(null)); 
+          const holesRef = useRef(Array(9).fill(null)); 
+          const [isPlaying, setIsPlaying] = useState(false);
+          const [ruleMode, setRuleMode] = useState('ALL_TRASH');
+          const [message, setMessage] = useState("");
+          const [status, setStatus] = useState('idle');
+
+          const itemsPool = [
+            { type: '🥤', cat: 'plastic' },
+            { type: '🛍️', cat: 'plastic' },
+            { type: '🕸️', cat: 'nets' },
+            { type: '🦀', cat: 'animal' },
+            { type: '🐟', cat: 'animal' }
+          ];
+
+          const timerRef = useRef(null);
+          const gameLoopRef = useRef(null);
+          const ruleLoopRef = useRef(null);
+
+          const initStage = useCallback(() => {
+            setScore(0);
+            // ปรับเวลาด่าน 3 เป็น 50 วินาทีตามที่เจ้านายสั่งค่ะ
+            setTimeLeft(stage === 1 ? 10 : stage === 2 ? 25 : 50);
+            setHoles(Array(9).fill(null));
+            holesRef.current = Array(9).fill(null);
+            setStatus('idle');
+            setRuleMode('ALL_TRASH');
+            
+            if(stage === 1) setMessage("ถ้าเป็น 'ขยะ' ให้คลิกเก็บ ห้ามกดสัตว์");
+            if(stage === 2) setMessage("ขยะมาเร็วขึ้น! ออกมาเยอะขึ้น!");
+            if(stage === 3) setMessage("ระวัง! เงื่อนไขจะเปลี่ยนกะทันหัน");
+          }, [stage]);
+
+          useEffect(() => { initStage(); }, [initStage]);
+
+          const startGame = () => {
+            SoundEngine.click();
+            setIsPlaying(true);
+            setStatus('playing');
+            
+            // ปรับความเร็วด่าน 3 ให้ช้าลงนิดนึงจาก 500 เป็น 600
+            const spawnRate = stage === 1 ? 800 : stage === 2 ? 650 : 600;
+
+            timerRef.current = setInterval(() => {
+              setTimeLeft(prev => {
+                if (prev <= 1) { endGame(); return 0; }
+                if (prev <= 6) SoundEngine.play(800, 'sine', 0.05, 0.05); 
+                return prev - 1;
+              });
+            }, 1000);
+
+            if (stage === 3) {
+              ruleLoopRef.current = setInterval(() => {
+                const rules = ['ALL_TRASH', 'ONLY_PLASTIC', 'ONLY_NETS'];
+                const newRule = rules[Math.floor(Math.random() * rules.length)];
+                setRuleMode(newRule);
+                SoundEngine.alert(); 
+              }, 8000); // ขยายเวลาเปลี่ยนเงื่อนไขจาก 5 วินาที เป็น 8 วินาที
+            }
+
+            gameLoopRef.current = setInterval(() => {
+              const currentHoles = [...holesRef.current];
+              let hasNew = false;
+              let hasRemoved = false;
+
+              for(let i=0; i<9; i++) {
+                if(currentHoles[i] !== null && currentHoles[i] !== '✨' && currentHoles[i] !== '❌' && Math.random() > 0.8) {
+                  currentHoles[i] = null;
+                  hasRemoved = true;
+                }
+              }
+              
+              const emptyIndices = currentHoles.map((val, idx) => val === null ? idx : null).filter(val => val !== null);
+              if(emptyIndices.length > 0) {
+                let numToSpawn = 1;
+                if (stage === 1) numToSpawn = Math.floor(Math.random() * 2) + 1;
+                if (stage === 2) numToSpawn = Math.floor(Math.random() * 2) + 2;
+                // ลดจำนวนของที่โผล่ขึ้นมาพร้อมกันในด่าน 3 ไม่ให้วุ่นวายเกินไป
+                if (stage === 3) numToSpawn = Math.floor(Math.random() * 2) + 1; 
+
+                for(let i=0; i<numToSpawn; i++) {
+                  if(emptyIndices.length === 0) break;
+                  const randIdx = Math.floor(Math.random() * emptyIndices.length);
+                  const holeIdx = emptyIndices.splice(randIdx, 1)[0];
+                  const spawnChance = (stage > 1 && Math.random() > 0.5) ? itemsPool.filter(i=>i.cat==='animal') : itemsPool;
+                  currentHoles[holeIdx] = spawnChance[Math.floor(Math.random() * spawnChance.length)];
+                  hasNew = true;
+                }
+              }
+              
+              holesRef.current = currentHoles;
+              setHoles(currentHoles);
+
+              if (hasNew) SoundEngine.appear();
+              else if (hasRemoved) SoundEngine.disappear();
+
+            }, spawnRate);
+          };
+
+          const endGame = () => {
+            clearInterval(timerRef.current); clearInterval(gameLoopRef.current); clearInterval(ruleLoopRef.current);
+            setIsPlaying(false);
+            setHoles(Array(9).fill(null));
+            holesRef.current = Array(9).fill(null);
+            
+            setScore(finalScore => {
+              const targetScore = stage === 1 ? 5 : stage === 2 ? 10 : 15;
+              if (finalScore >= targetScore) {
+                SoundEngine.win();
+                setStatus('win');
+                setMessage(`🎉 ผ่านด่าน! ทักษะแยกแยะเงื่อนไขสุดยอด`);
+                setGlobalScore(prev => prev + finalScore * 5);
+              } else {
+                SoundEngine.error();
+                setStatus('lose');
+                setMessage(`ไม่ผ่าน! ต้องได้ ${targetScore} คะแนน ลองใหม่นะ`);
+              }
+              return finalScore;
+            });
+          };
+
+          useEffect(() => {
+            return () => { clearInterval(timerRef.current); clearInterval(gameLoopRef.current); clearInterval(ruleLoopRef.current); };
+          }, []);
+
+          const handleClick = (idx) => {
+            if (!isPlaying) return;
+            const itemObj = holesRef.current[idx];
+            if (!itemObj || itemObj === '✨' || itemObj === '❌') return;
+
+            let correct = false;
+            if (itemObj.cat === 'animal') {
+              correct = false; 
+            } else {
+              if (ruleMode === 'ALL_TRASH') correct = true;
+              else if (ruleMode === 'ONLY_PLASTIC' && itemObj.cat === 'plastic') correct = true;
+              else if (ruleMode === 'ONLY_NETS' && itemObj.cat === 'nets') correct = true;
+            }
+
+            if (correct) {
+              SoundEngine.collect();
+              setScore(s => s + 1);
+            } else {
+              SoundEngine.badCollect();
+              // ปรับลดบทลงโทษจาก -2 เหลือ -1 เพื่อเป็นกำลังใจให้ผู้เล่น
+              setScore(s => s - 1); 
+            }
+            
+            const next = [...holesRef.current];
+            next[idx] = correct ? '✨' : '❌';
+            holesRef.current = next;
+            setHoles(next);
+
+            setTimeout(() => {
+              const c = [...holesRef.current];
+              if(c[idx] === '✨' || c[idx] === '❌') {
+                c[idx] = null;
+                holesRef.current = c;
+                setHoles(c);
+              }
+            }, 300);
+          };
+
+          const handleNext = () => {
+            SoundEngine.click();
+            if (stage < 3) setStage(s => s + 1);
+            else { setStage(1); setScreen('level3'); }
+          };
+
+          return (
+            <div className="animate-fade-in flex flex-col min-h-full w-full py-2 gap-3 sm:gap-4">
+              <div className="text-center shrink-0 px-1">
+                <h2 className="text-base sm:text-xl font-black text-cyan-800 flex items-center justify-center">
+                   <Icon name="Trash2" size={18} className="mr-1 text-cyan-600 sm:w-5 sm:h-5"/> ฮีโร่พิทักษ์ป่า
+                </h2>
+                <div className={`text-[10px] sm:text-xs font-bold mt-1 py-1 px-3 rounded-full inline-block shadow-sm ${status==='lose'?'bg-red-100 text-red-600':status==='win'?'bg-green-100 text-green-700':'bg-cyan-100 text-cyan-800'}`}>
+                  {message}
+                </div>
+              </div>
+
+              <div className="flex justify-between items-center bg-gradient-to-r from-cyan-50 to-blue-50 border border-cyan-200 p-2 sm:p-3 rounded-xl font-bold text-cyan-900 shadow-sm shrink-0 w-full max-w-[400px] mx-auto">
+                <div className="flex flex-col"><span className="text-[9px] sm:text-[10px] text-cyan-600">เป้าหมาย</span><span className="text-sm sm:text-lg leading-none">{stage===1?5:stage===2?10:15}</span></div>
+                <div className={`flex flex-col items-center ${timeLeft <= 5 ? 'text-red-600 animate-pulse' : ''}`}><span className="text-[9px] sm:text-[10px]">เวลา</span><span className="text-lg sm:text-2xl leading-none">⏱️{timeLeft}</span></div>
+                <div className="flex flex-col items-end"><span className="text-[9px] sm:text-[10px] text-cyan-600">คะแนน</span><span className="text-lg sm:text-2xl leading-none">{score}</span></div>
+              </div>
+
+              {stage === 3 && isPlaying && (
+                <div className="bg-red-500 text-white p-1.5 sm:p-2 rounded-lg text-center text-[10px] sm:text-xs font-black flex items-center justify-center animate-bounce shadow-md shrink-0 border-2 border-red-700 w-full max-w-[400px] mx-auto">
+                  <Icon name="AlertTriangle" size={12} className="mr-1 sm:w-3.5 sm:h-3.5"/>
+                  เงื่อนไข: {
+                    ruleMode === 'ALL_TRASH' ? 'เก็บขยะทุกชนิด 🥤🛍️🕸️' : 
+                    ruleMode === 'ONLY_PLASTIC' ? 'เก็บเฉพาะพลาสติก 🥤🛍️' : 
+                    'เก็บเฉพาะอวนประมง 🕸️'
+                  }
+                </div>
+              )}
+
+              {/* Grid 3x3 ยึด Aspect Square ห้ามหด */}
+              <div className="w-full flex justify-center shrink-0 my-1 sm:my-3">
+                 <div className="w-full max-w-[260px] sm:max-w-[340px] md:max-w-[400px]">
+                    <div className="bg-gradient-to-b from-cyan-800 to-blue-900 p-2 sm:p-4 rounded-[1.5rem] sm:rounded-[2rem] grid grid-cols-3 gap-2 sm:gap-3 shadow-[inset_0_8px_16px_rgba(0,0,0,0.6)] w-full aspect-square border-2 sm:border-4 border-cyan-900 relative overflow-hidden">
+                      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-400/20 via-transparent to-transparent pointer-events-none"></div>
+                      
+                      {holes.map((item, idx) => (
+                        <div 
+                          key={idx} 
+                          onClick={() => handleClick(idx)}
+                          className="bg-cyan-600/80 rounded-full flex items-center justify-center text-[clamp(30px,8vw,60px)] cursor-pointer shadow-[inset_0_-4px_8px_rgba(8,145,178,0.6)] sm:shadow-[inset_0_-6px_10px_rgba(8,145,178,0.6)] border border-cyan-400/50 sm:border-2 relative overflow-hidden group active:scale-95 water-hole"
+                        >
+                          <div className="absolute inset-0 bg-gradient-to-t from-cyan-900/60 to-transparent transition-colors rounded-full z-0 pointer-events-none"></div>
+                          
+                          <div className={`transition-all duration-300 z-10 drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)] ${item ? 'scale-100 translate-y-0 opacity-100' : 'scale-50 translate-y-12 opacity-0'}`}>
+                            {typeof item === 'object' && item !== null ? item.type : item}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                 </div>
+              </div>
+
+              <div className="shrink-0 mt-auto w-full max-w-[400px] mx-auto pb-1">
+                {status === 'idle' && !isPlaying && (
+                  <button onClick={startGame} className="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-black py-3 sm:py-4 rounded-xl flex justify-center items-center shadow-[0_3px_10px_0_rgba(8,145,178,0.3)] transition-all active:scale-95 text-sm sm:text-base">
+                    <Icon name="Play" size={18} className="mr-1.5 sm:w-5 sm:h-5"/> เริ่มจับขยะ
+                  </button>
+                )}
+                
+                {status === 'lose' && (
+                  <button onClick={() => { SoundEngine.click(); initStage(); }} className="w-full bg-slate-600 hover:bg-slate-700 text-white font-bold py-3 sm:py-4 rounded-xl flex justify-center items-center shadow-md active:scale-95 transition-all text-xs sm:text-sm">
+                    <Icon name="RotateCcw" size={16} className="mr-1.5 sm:w-4 sm:h-4"/> ลองแก้ตัวใหม่อีกครั้ง
+                  </button>
+                )}
+
+                {status === 'win' && (
+                  <button onClick={handleNext} className="w-full bg-green-500 hover:bg-green-600 text-white font-black py-3 sm:py-4 rounded-xl flex justify-center items-center shadow-[0_3px_10px_0_rgba(34,197,94,0.3)] animate-pulse text-sm sm:text-base">
+                    {stage < 3 ? 'ตะลุยด่านต่อไป' : 'ไประดับสุดท้าย'} <Icon name="Forward" size={18} className="ml-1.5 sm:w-5 sm:h-5"/>
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        // --- Level 3 ---
+        function Level3({ stage, setStage, setScreen, setGlobalScore }) {
+          const [turn, setTurn] = useState(1);
+          const maxTurns = stage === 1 ? 5 : stage === 2 ? 8 : 10;
+          
+          const [pollution, setPollution] = useState(40);
+          const [animals, setAnimals] = useState(30);
+          const [mangroves, setMangroves] = useState(30);
+          
+          const [message, setMessage] = useState("");
+          const [eventAlert, setEventAlert] = useState(null);
+          const [status, setStatus] = useState('idle'); 
+
+          const initStage = useCallback(() => {
+            setTurn(1);
+            setStatus('playing');
+            setEventAlert(null);
+            setPollution(Math.floor(Math.random() * 20) + 30); 
+            setAnimals(Math.floor(Math.random() * 20) + 20); 
+            setMangroves(stage === 1 ? 50 : Math.floor(Math.random() * 20) + 20); 
+
+            if(stage === 1) setMessage("จัดการ 2 ตัวแปรให้สมดุล");
+            if(stage === 2) setMessage("เพิ่มตัวแปร 'ต้นโกงกาง' เข้ามาในระบบ");
+            if(stage === 3) setMessage("ระวังเหตุการณ์สุ่ม ที่จะทำลาย Pattern!");
+          }, [stage]);
+
+          useEffect(() => { initStage(); }, [initStage]);
+
+          const triggerRandomEvent = () => {
+            const events = [
+              { name: "พายุเข้า! ขยะพัดมาเพิ่ม (+20%)", apply: () => setPollution(p => Math.min(100, p + 20)) },
+              { name: "น้ำทะเลร้อน! สัตว์น้ำตาย (-15%)", apply: () => setAnimals(a => Math.max(0, a - 15)) },
+              { name: "ชาวบ้านปลูกป่า! โกงกางเพิ่ม (+15%)", apply: () => setMangroves(m => Math.min(100, m + 15)) },
+            ];
+            const evt = events[Math.floor(Math.random() * events.length)];
+            setEventAlert(evt.name);
+            evt.apply();
+            SoundEngine.alert();
+          };
+
+          const takeAction = (actionType) => {
+            if (status !== 'playing') return;
+            SoundEngine.click();
+
+            let dPol = 0, dAni = 0, dMan = 0;
+
+            if (actionType === 'clean') dPol = -25;
+            else if (actionType === 'plant') dMan = +20;
+            else if (actionType === 'breed') dAni = +20;
+
+            dPol += 10; 
+            let currentPol = Math.max(0, Math.min(100, pollution + dPol));
+            let currentMan = Math.max(0, Math.min(100, mangroves + dMan));
+            
+            dAni += Math.floor(currentMan * 0.2) - Math.floor(currentPol * 0.3);
+            dMan -= Math.floor(currentPol * 0.1);
+
+            const newPol = Math.max(0, Math.min(100, pollution + dPol));
+            const newAni = Math.max(0, Math.min(100, animals + dAni));
+            const newMan = Math.max(0, Math.min(100, mangroves + dMan));
+
+            setPollution(newPol);
+            setAnimals(newAni);
+            setMangroves(newMan);
+
+            if (stage === 3 && Math.random() > 0.6) {
+              triggerRandomEvent();
+            } else {
+              setEventAlert(null);
+            }
+
+            if (turn >= maxTurns) {
+              checkWin(newPol, newAni, newMan);
+            } else {
+              setTurn(t => t + 1);
+              setMessage(`วิเคราะห์รูปแบบตัวแปรให้ดี`);
+            }
+          };
+
+          const checkWin = (pol, ani, man) => {
+            let isWin = false;
+            if (stage === 1) isWin = pol <= 40 && ani >= 50;
+            else isWin = pol <= 35 && ani >= 50 && man >= 50;
+
+            if (isWin) {
+              SoundEngine.win();
+              setStatus('win');
+              setMessage("🎉 ยอดเยี่ยม! คุณเข้าใจ Pattern แล้ว");
+              setGlobalScore(prev => prev + 100);
+            } else {
+              SoundEngine.error();
+              setStatus('lose');
+              setMessage("ล่มสลาย! ตัวแปรบางอย่างไม่สมดุล");
+            }
+          };
+
+          const handleNext = () => {
+            SoundEngine.click();
+            if (stage < 3) setStage(s => s + 1);
+            else setScreen('complete');
+          };
+
+          const ProgressBar = ({ label, value, iconName, bgClass, isBad }) => (
+            <div className="mb-3 sm:mb-4 md:mb-5">
+              <div className="flex justify-between text-[10px] sm:text-xs font-bold text-slate-600 mb-1 px-1">
+                <span className="flex items-center"><Icon name={iconName} size={14} className="sm:w-4 sm:h-4"/> <span className="ml-1 sm:ml-1.5">{label}</span></span>
+                <span className={`${isBad && value > 60 ? 'text-red-600 animate-pulse' : !isBad && value < 40 ? 'text-orange-500' : 'text-slate-700'} font-black`}>{value}%</span>
+              </div>
+              <div className="w-full bg-slate-200 rounded-full h-3 sm:h-4 border border-slate-300 shadow-inner overflow-hidden relative shrink-0">
+                <div className={`${bgClass} h-full rounded-full transition-all duration-700 ease-in-out`} style={{ width: `${value}%` }}></div>
+                <div className="absolute top-0 bottom-0 left-[40%] w-0.5 bg-black/10"></div>
+                <div className="absolute top-0 bottom-0 left-[60%] w-0.5 bg-black/10"></div>
+              </div>
+            </div>
+          );
+
+          return (
+            <div className="animate-fade-in flex flex-col min-h-full max-w-[450px] mx-auto w-full py-2 gap-3 sm:gap-4">
+              <div className="text-center shrink-0 px-2">
+                <h2 className="text-base sm:text-xl font-black text-blue-800 flex items-center justify-center">
+                   <Icon name="Droplets" size={18} className="mr-1 text-blue-500 sm:w-5 sm:h-5"/> จำลองระบบนิเวศ
+                </h2>
+                <div className={`text-[10px] sm:text-xs font-bold mt-1.5 py-1 px-3 rounded-full inline-block shadow-sm ${status==='lose'?'bg-red-100 text-red-600':status==='win'?'bg-green-100 text-green-700':'bg-blue-100 text-blue-800'}`}>
+                  {message}
+                </div>
+              </div>
+
+              <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-[2rem] border border-slate-200 shadow-sm sm:shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden shrink-0 flex flex-col justify-center w-full min-h-[160px] my-1 sm:my-3">
+                
+                <div className="absolute top-0 left-0 bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-3 sm:px-4 py-1 sm:py-1.5 rounded-br-lg sm:rounded-br-xl text-[10px] sm:text-sm font-black shadow-md flex items-center shrink-0">
+                  ⏳ ปีที่ {turn}/{maxTurns}
+                </div>
+                
+                <div className="mt-5 sm:mt-8 space-y-1">
+                  <ProgressBar label="ขยะ (ต้อง <40%)" value={pollution} iconName="Trash2" bgClass={pollution > 60 ? 'bg-red-500' : 'bg-amber-400'} isBad={true} />
+                  <ProgressBar label="สัตว์น้ำ (ต้อง >50%)" value={animals} iconName="Droplets" bgClass="bg-blue-500" isBad={false} />
+                  {stage > 1 && (
+                    <ProgressBar label="ป่า (ต้อง >50%)" value={mangroves} iconName="Leaf" bgClass="bg-emerald-500" isBad={false} />
+                  )}
+                </div>
+              </div>
+
+              {eventAlert && (
+                <div className="bg-purple-100 border-2 border-purple-300 text-purple-800 p-2 sm:p-3 rounded-xl text-[10px] sm:text-xs font-black text-center animate-bounce shadow-md shrink-0">
+                  ⚡ {eventAlert}
+                </div>
+              )}
+
+              <div className="shrink-0 w-full mt-auto">
+                {status === 'playing' ? (
+                  <>
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+                      <button onClick={() => takeAction('clean')} className="bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 p-2 sm:p-3 rounded-xl text-[10px] sm:text-xs font-bold flex flex-col items-center justify-center transition-all shadow-sm active:scale-95">
+                        <Icon name="Trash2" size={20} className="mb-1 sm:mb-1.5 text-amber-500 sm:w-6 sm:h-6" /> ลดขยะ
+                      </button>
+                      <button onClick={() => takeAction('breed')} className="bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 p-2 sm:p-3 rounded-xl text-[10px] sm:text-xs font-bold flex flex-col items-center justify-center transition-all shadow-sm active:scale-95">
+                        <Icon name="Droplets" size={20} className="mb-1 sm:mb-1.5 text-blue-500 sm:w-6 sm:h-6" /> เพิ่มสัตว์
+                      </button>
+                      {stage > 1 ? (
+                         <button onClick={() => takeAction('plant')} className="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 p-2 sm:p-3 rounded-xl text-[10px] sm:text-xs font-bold flex flex-col items-center justify-center transition-all shadow-sm active:scale-95">
+                           <Icon name="Leaf" size={20} className="mb-1 sm:mb-1.5 text-emerald-500 sm:w-6 sm:h-6" /> ปลูกป่า
+                         </button>
+                      ) : <div className="bg-slate-50 border border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center text-[10px] sm:text-xs text-slate-400 font-bold p-2"><Icon name="Leaf" size={20} className="mb-1 opacity-50"/> ล็อกไว้</div>}
+                    </div>
+                    
+                    <div className="mt-2.5 sm:mt-3 bg-blue-50/50 p-2 sm:p-3 rounded-lg sm:rounded-xl border border-blue-100/50 text-[9px] sm:text-[11px] text-blue-700 font-medium leading-relaxed shrink-0">
+                      <span className="font-bold">💡 Pattern:</span> ขยะทำลายป่าและสัตว์ / ป่าสมบูรณ์เพิ่มสัตว์
+                    </div>
+                  </>
+                ) : (
+                  <div className="mt-2.5 sm:mt-3 w-full shrink-0">
+                     {status === 'win' ? (
+                       <button onClick={handleNext} className="w-full bg-green-500 text-white font-black py-3 sm:py-4 rounded-xl flex justify-center items-center shadow-[0_3px_10px_0_rgba(34,197,94,0.3)] animate-pulse text-sm sm:text-base">
+                         {stage < 3 ? 'ตะลุยด่านต่อไป' : 'ดูสรุปผลงาน'} <Icon name="Forward" size={18} className="ml-1.5"/>
+                       </button>
+                     ) : (
+                       <button onClick={() => { SoundEngine.click(); initStage(); }} className="w-full bg-slate-600 text-white font-bold py-3 sm:py-4 rounded-xl flex justify-center items-center shadow-sm active:scale-95 transition-all text-xs sm:text-sm">
+                         <Icon name="RotateCcw" size={16} className="mr-1.5"/> วางแผนใหม่
+                       </button>
+                     )}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        // --- Game Complete ---
+        function GameComplete({ setScreen, globalScore }) {
+          useEffect(() => {
+            SoundEngine.win();
+          }, []);
+
+          return (
+            <div className="text-center space-y-4 sm:space-y-6 flex flex-col items-center justify-center min-h-full animate-fade-in py-4 w-full">
+              <div className="relative mt-2 shrink-0">
+                <div className="text-yellow-400 drop-shadow-[0_10px_10px_rgba(250,204,21,0.4)] animate-bounce"><Icon name="Trophy" size={80} className="sm:w-24 sm:h-24"/></div>
+                <div className="absolute top-0 right-0 animate-ping text-xl sm:text-2xl">✨</div>
+                <div className="absolute bottom-0 left-0 animate-pulse text-xl sm:text-2xl">🌟</div>
+              </div>
+              
+              <div className="shrink-0 px-2 mt-2">
+                <h2 className="text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-teal-700 to-emerald-600 drop-shadow-sm pb-1">ภารกิจสำเร็จลุล่วง!</h2>
+                <p className="text-slate-600 text-[10px] sm:text-xs mt-1.5 sm:mt-2 font-medium max-w-[260px] sm:max-w-[320px] mx-auto leading-relaxed">
+                  คุณเก่งมาก! คุณผ่านบททดสอบทั้งแบบมีขั้นตอน (Algorithm), การแยกแยะ (Condition), และการจัดการระบบ (Simulation)
+                </p>
+              </div>
+              
+              <div className="bg-gradient-to-br from-teal-50 to-emerald-100 p-4 sm:p-6 rounded-2xl sm:rounded-3xl border-2 border-teal-200 shadow-sm w-full max-w-[280px] shrink-0 mb-auto relative overflow-hidden mt-4">
+                <div className="absolute -right-4 -bottom-4 text-emerald-500/10 text-6xl sm:text-7xl transform -rotate-12">🌳</div>
+                <div className="text-[10px] sm:text-xs text-teal-700 font-bold mb-1 sm:mb-2 relative z-10">คะแนนรวม CT (Coding)</div>
+                <div className="text-5xl sm:text-6xl font-black text-teal-600 drop-shadow-sm flex items-end justify-center relative z-10">
+                  {globalScore} <span className="text-sm sm:text-lg ml-1.5 mb-1.5 text-teal-500">แต้ม</span>
+                </div>
+              </div>
+
+              <div className="w-full max-w-[280px] shrink-0 mt-4">
+                  <button 
+                    onClick={() => { SoundEngine.click(); setScreen('menu'); }}
+                    className="w-full bg-slate-800 hover:bg-slate-900 text-white font-black py-3 sm:py-4 px-6 rounded-xl sm:rounded-2xl transition-all shadow-sm active:scale-95 text-sm sm:text-base"
+                  >
+                    กลับหน้าหลัก
+                  </button>
+              </div>
+            </div>
+          );
+        }
+
+        // Render แอปพลิเคชัน
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
